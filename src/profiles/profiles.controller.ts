@@ -1,7 +1,6 @@
 import {
   Controller,
   Get,
-  Query,
   Param,
   Post,
   Body,
@@ -13,9 +12,11 @@ import {
 import { CreateProfileDto } from './dto/create-profile-dto';
 import { UpdateProfileDto } from './dto/create-profile-dto';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ProfilesService } from './profiles.service';
 
 @Controller('profiles')
 export class ProfilesController {
+  constructor(private readonly profilesService: ProfilesService) {}
   // GET /profiles
   @Get()
   @ApiResponse({ status: 200, description: 'List of profiles' })
@@ -23,8 +24,8 @@ export class ProfilesController {
     summary: 'Get all profiles',
     description: 'Returns a list of profiles, optionally filtered by location',
   })
-  findAll(@Query('location') location: string) {
-    return [{ location }];
+  findAll() {
+    return this.profilesService.findAll();
   }
 
   // GET /profiles/:id
@@ -35,8 +36,8 @@ export class ProfilesController {
     summary: 'Get profile by ID',
     description: 'Returns a profile based on its ID',
   })
-  findOne(@Param('id') id: string) {
-    return { id };
+  findById(@Param('id') id: string) {
+    return this.profilesService.findById(id);
   }
 
   // POST /profiles
@@ -46,10 +47,7 @@ export class ProfilesController {
     description: 'Creates a new profile with the provided name and description',
   })
   create(@Body() createProfileDto: CreateProfileDto) {
-    return {
-      name: createProfileDto.name,
-      description: createProfileDto.description,
-    };
+    return this.profilesService.create(createProfileDto);
   }
 
   // PUT /profiles/:id
@@ -59,18 +57,22 @@ export class ProfilesController {
     description:
       'Updates an existing profile with the provided name and description',
   })
-  update(@Param('id') id: string, @Body() updateProfileDto: UpdateProfileDto) {
-    if (id) {
-      const result = {
-        id,
-        name: updateProfileDto.name,
-        description: updateProfileDto.description,
-      };
+  async update(
+    @Param('id') id: string,
+    @Body() updateProfileDto: UpdateProfileDto,
+  ) {
+    const updatedProfile = await this.profilesService.findByIdAndUpdate(
+      id,
+      updateProfileDto,
+    );
 
-      console.log(result);
-      return result;
+    if (!updatedProfile) {
+      return {
+        statusCode: HttpStatus.NOT_FOUND,
+        message: `Profile with ID ${id} not found`,
+      };
     }
-    return { message: 'Profile ID is required for update' };
+    return updatedProfile;
   }
 
   // DELETE /profiles/:id
@@ -81,6 +83,15 @@ export class ProfilesController {
     description: 'Deletes a profile based on its ID',
   })
   remove(@Param('id') id: string) {
+    if (!id) {
+      return {
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: 'Profile ID is required',
+      };
+    }
+    const res = this.profilesService.findByIdAndDelete(id);
     console.log({ message: `Profile with ID ${id} deleted` });
+
+    return res;
   }
 }
